@@ -8,12 +8,15 @@ import { InjectModel } from '@nestjs/mongoose';
 @Injectable()
 export class UserService {
   constructor(@InjectModel(User.name) private userModel: Model<User>) {}
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
+  create(createUserDto: CreateUserDto, payload) {
+    // const createdUser = new this.userModel(createUserDto);
+    console.log({ payload });
+    // return createdUser.save();
+    return 'ok';
   }
 
   findAll() {
-    return `This action returns all user`;
+    return this.userModel.find().exec();
   }
 
   findOne(id: number) {
