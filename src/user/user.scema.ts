@@ -35,8 +35,6 @@ export class User {
     type: String,
     required: true,
     select: false,
-    minlength: [6, 'Password must be at least 6 characters long'],
-    maxlength: [20, 'Password must be at most 20 characters long'],
   })
   password: string;
   @Prop({

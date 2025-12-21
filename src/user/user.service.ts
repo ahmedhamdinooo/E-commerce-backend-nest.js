@@ -1,18 +1,37 @@
-import { Injectable } from '@nestjs/common';
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { User } from './user.scema';
+import { User, UserRole } from './user.scema';
 import { Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UserService {
   constructor(@InjectModel(User.name) private userModel: Model<User>) {}
-  create(createUserDto: CreateUserDto, payload) {
-    // const createdUser = new this.userModel(createUserDto);
-    console.log({ payload });
-    // return createdUser.save();
-    return 'ok';
+  async create(createUserDto: CreateUserDto) {
+    const isEmailExist = await this.userModel.findOne({
+      email: createUserDto.email,
+    });
+    if (isEmailExist) {
+      throw new BadRequestException('Email already exists');
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const password: string = await bcrypt.hash(createUserDto.password, 10);
+
+    const createdUser = await this.userModel.create({
+      ...createUserDto,
+      password,
+      role: createUserDto.role ?? UserRole.USER,
+    });
+    const user = createdUser.toObject();
+    return {
+      success: true,
+      statusCode: 201,
+      message: 'User created successfully',
+      data: user,
+    };
   }
 
   findAll() {
