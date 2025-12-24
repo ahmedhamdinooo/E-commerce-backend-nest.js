@@ -1,9 +1,12 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User, UserRole } from './user.scema';
-import { Model } from 'mongoose';
+import { isValidObjectId, Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcrypt';
 
@@ -17,7 +20,6 @@ export class UserService {
     if (isEmailExist) {
       throw new BadRequestException('Email already exists');
     }
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const password: string = await bcrypt.hash(createUserDto.password, 10);
 
     const createdUser = await this.userModel.create({
@@ -35,18 +37,64 @@ export class UserService {
   }
 
   findAll() {
-    return this.userModel.find().exec();
+    return this.userModel.find().select('-password -__v');
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} user`;
+  async findOne(id: string) {
+    if (!isValidObjectId(id)) {
+      throw new BadRequestException('Invalid user id');
+    }
+    const user = await this.userModel.findById(id).select('-password -__v');
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return user;
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+  async update(
+    id: string,
+    updateUserDto: UpdateUserDto,
+  ): Promise<{
+    success: boolean;
+    statusCode: number;
+    message: string;
+    data: any;
+  }> {
+    if (!isValidObjectId(id)) {
+      throw new BadRequestException('Invalid user id');
+    }
+    const existingUser = await this.userModel
+      .findById(id)
+      .select('-password -__v');
+    if (!existingUser) {
+      throw new NotFoundException('User not found');
+    }
+    let user = {
+      ...updateUserDto,
+    };
+
+    if (updateUserDto.password) {
+      const password: string = await bcrypt.hash(updateUserDto.password, 10);
+      user = { ...user, password };
+    }
+    return {
+      success: true,
+      statusCode: 200,
+      message: `user updated successfully`,
+      data: await this.userModel
+        .findByIdAndUpdate(id, user, { new: true })
+        .select('-password -__v'),
+    };
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} user`;
+  async remove(id: string): Promise<void> {
+    if (!isValidObjectId(id)) {
+      throw new BadRequestException('Invalid user id');
+    }
+    const user = await this.userModel.findByIdAndDelete(id);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
   }
 }
